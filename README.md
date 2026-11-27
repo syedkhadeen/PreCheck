@@ -1,36 +1,100 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# PreCheck — Dental denial prevention agent
 
-## Getting Started
+PreCheck is a LangGraph **Deep Agent** that runs a dental benefits pre-check **before**
+a dentist treats a patient. The front desk picks a proposed treatment plan; the agent
+predicts what the plan pays vs what the patient owes, flags the denial traps that are
+about to cost the practice money, retrieves the exact plan policy language, and drafts a
+predetermination for human approval — logging every step as an auditable trail.
 
-First, run the development server:
+It targets the gap in existing dental RCM tools: they are **reactive** (they fight a
+denial *after* it happens). PreCheck is **proactive** and **patient-facing** — it prevents
+the denial at the treatment-planning moment.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+## The four dental denial traps it catches
+
+1. **Posterior composite downgrade** — plan pays white back-tooth fillings at the cheaper
+   amalgam rate (short-pay, not denial).
+2. **Missing-tooth clause** — plan won't replace a tooth missing before coverage began
+   (usually an outright denial).
+3. **Annual maximum** — plan pays only up to a yearly cap; the excess is the patient's.
+4. **Predetermination required** — large procedures need pre-approval or they get denied
+   after the fact.
+
+## Stack
+
+- **Frontend:** Next.js (App Router) + Tailwind + shadcn/ui, deployed on Vercel.
+- **Agent:** `deepagents` (LangGraph Deep Agent harness, TypeScript) running inside a
+  Next.js Node API route, streamed to the UI over SSE.
+- **Model:** OpenAI (`OPENAI_MODEL`, default `gpt-4.1`) + `text-embedding-3-small`.
+- **Backend:** Supabase Postgres (+ `pgvector` for RAG). RLS on, all access server-side
+  via the service-role key.
+
+## Architecture
+
+```
+Browser (shadcn UI)
+  │  POST /api/agent (SSE)                 GET /api/precheck/[id]  (deterministic truth)
+  ▼                                         ▼
+Next.js API routes (Node runtime)
+  │
+  ├─ Deep Agent harness (deepagents.createDeepAgent)
+  │    • systemPrompt = dental domain knowledge (the 4 traps + workflow)
+  │    • 5 custom tools (below)
+  │    • built-in planning + filesystem middleware
+  │
+  ├─ Deterministic engine (src/lib/dental)  ← the numbers come from HERE, not the LLM
+  │    • predictCoverage()  • scanDenialRisks()
+  │
+  └─ Supabase (service role)
+       • patients / plans / procedures_catalog / treatment_* / predeterminations
+       • plan_rules (pgvector)  • agent_steps (audit trail)
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Custom tools
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Tool | Job |
+|------|-----|
+| `get_patient_plan` | Load patient, plan, proposed treatment |
+| `predict_coverage` | Deterministic plan-pays / patient-owes per line (incl. downgrade + annual max) |
+| `scan_denial_risks` | Check the four traps, return actionable flags |
+| `retrieve_plan_rules` | **RAG** — semantic search over plan policy language (pgvector) |
+| `draft_predetermination` | Draft + save a predetermination for human approval |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Key design choice
 
-## Learn More
+Dollar amounts and risk flags are computed by a **deterministic engine**, not the LLM.
+The agent orchestrates, explains, and drafts — but it can never hallucinate a coverage
+number, because the numbers come from `predictCoverage()`. The UI panels read the same
+engine directly (`GET /api/precheck/[id]`), so what the user sees is always the source of
+truth, independent of the model.
 
-To learn more about Next.js, take a look at the following resources:
+## Run locally
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+npm install
+cp .env.local.example .env.local   # fill in the four keys
+# apply supabase/schema.sql in the Supabase SQL Editor
+npm run seed          # synthetic data + embed RAG clauses
+npm run test:logic    # deterministic engine self-check
+npm run dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### Environment
 
-## Deploy on Vercel
+```
+NEXT_PUBLIC_SUPABASE_URL=
+NEXT_PUBLIC_SUPABASE_ANON_KEY=
+SUPABASE_SERVICE_ROLE_KEY=
+OPENAI_API_KEY=
+OPENAI_MODEL=gpt-4.1
+OPENAI_EMBED_MODEL=text-embedding-3-small
+```
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+## Demo cases (seeded)
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+| Patient | Trap |
+|---------|------|
+| Maria Lopez — Crown #30 | Annual maximum exceeded |
+| James Carter — Composite #31 | Posterior composite downgrade |
+| Aisha Khan — Implant #19 | Missing-tooth clause |
+| Tom Nguyen — Crown #14 | Predetermination required |
