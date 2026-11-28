@@ -25,7 +25,15 @@ export async function POST(req: Request) {
   }
 
   const runId = randomUUID();
-  const agent = getAgent();
+  let agent: ReturnType<typeof getAgent>;
+  try {
+    agent = getAgent();
+  } catch (err) {
+    return new Response(
+      JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+      { status: 500, headers: { "content-type": "application/json" } },
+    );
+  }
   const encoder = new TextEncoder();
   let seq = 0;
 
