@@ -1,15 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Keep Node server packages out of the bundle; they rely on Node built-ins
-  // and optional deps (e.g. langsmith's optional `ws`) that must not be bundled.
-  serverExternalPackages: [
-    "deepagents",
-    "@langchain/langgraph",
-    "@langchain/core",
-    "@langchain/openai",
-    "langsmith",
-  ],
+  // deepagents / LangChain are ESM-only; they must be bundled, not externalized
+  // (externalizing makes the serverless runtime require() them → "Cannot use
+  // import statement outside a module"). `ws` is installed so langsmith's
+  // optional import resolves during bundling.
   turbopack: {
     rules: {
       "*.css": {
