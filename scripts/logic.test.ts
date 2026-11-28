@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { predictCoverage } from "../src/lib/dental/coverage";
-import { scanDenialRisks } from "../src/lib/dental/risks";
+import { scanDenialRisks, denialAtRisk } from "../src/lib/dental/risks";
 import type { Patient, Plan, Procedure } from "../src/lib/dental/types";
 
 const catalog: Record<string, Procedure> = {
@@ -77,6 +77,14 @@ const noMissing = (id: string, name: string): Patient => ({ id, name, coverage_s
   assert.equal(cov.lines[0].patient_owes, 625);
   const flags = scanDenialRisks(items, catalog, aetna, noMissing("t", "Tom")).map((f) => f.type);
   assert.deepEqual(flags.sort(), ["predetermination"], "only predetermination, no other traps");
+  // Crown needs predetermination: the $625 plan payment is the denial risk prevented.
+  assert.equal(denialAtRisk(items, catalog, aetna, noMissing("t", "Tom")), 625, "at-risk = plan pays on predet line");
+}
+
+// at-risk = 0 when no denial-type trap (downgrade is a short-pay, not a denial).
+{
+  const items = [{ cdt_code: "D2392", tooth: 31, fee: 250 }];
+  assert.equal(denialAtRisk(items, catalog, cigna, noMissing("j", "James")), 0, "downgrade is not denial risk");
 }
 
 console.log("logic.test.ts: all assertions passed ✓");

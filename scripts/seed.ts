@@ -1,8 +1,22 @@
 /**
- * Seeds synthetic PreCheck data + embeds plan-rule clauses for RAG.
+ * Seeds PreCheck demo data + embeds plan-rule clauses for RAG.
  * Run: npm run seed  (after applying supabase/schema.sql)
- *
  * Idempotent: wipes the demo tables, then re-inserts.
+ *
+ * DATA PROVENANCE (hybrid: real where it exists, synthetic where it must be)
+ *   REAL
+ *     - CDT procedure codes + nomenclature: official ADA Current Dental
+ *       Terminology (e.g. D2740 "Crown - porcelain/ceramic").
+ *     - Benefit categories (preventive / basic / major): standard dental plan tiers.
+ *     - Fees: calibrated to published private-practice averages (FAIR Health
+ *       consumer cost lookup + ADA Survey of Dental Fees ranges), not invented.
+ *   SYNTHETIC (no public dataset can supply these)
+ *     - Patients: fabricated. Real patient records are PHI (HIPAA) and cannot be used.
+ *     - Plan parameters + rule clauses: fabricated. Real downgrade / missing-tooth /
+ *       annual-max / predetermination terms live in private payer contracts, not any
+ *       dataset. Payer names are real brands but the attached plan terms are fictional.
+ *   NOTE: public dental datasets (e.g. Medicaid paid amounts) reflect Medicaid, not
+ *   private-practice fees, so they are intentionally NOT imported raw.
  */
 import { config } from "dotenv";
 import { createClient } from "@supabase/supabase-js";

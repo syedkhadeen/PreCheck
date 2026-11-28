@@ -1,7 +1,7 @@
 import { supabaseAdmin } from "@/lib/supabase/server";
 import { getTreatmentContext } from "@/lib/dental/db";
 import { predictCoverage } from "@/lib/dental/coverage";
-import { scanDenialRisks } from "@/lib/dental/risks";
+import { scanDenialRisks, denialAtRisk } from "@/lib/dental/risks";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -17,6 +17,7 @@ export async function GET(
     const ctx = await getTreatmentContext(id);
     const coverage = predictCoverage(ctx.items, ctx.catalog, ctx.plan);
     const risks = scanDenialRisks(ctx.items, ctx.catalog, ctx.plan, ctx.patient);
+    const at_risk = denialAtRisk(ctx.items, ctx.catalog, ctx.plan, ctx.patient);
 
     const { data: predet } = await supabaseAdmin()
       .from("predeterminations")
@@ -36,6 +37,7 @@ export async function GET(
       },
       coverage,
       risks,
+      at_risk,
       predetermination: predet ?? null,
     });
   } catch (err) {

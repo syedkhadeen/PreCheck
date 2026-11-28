@@ -65,9 +65,23 @@ drafted predetermination you can approve. Four seeded cases each trigger a diffe
   stateless serverless needs a persistent checkpointer and re-entrant requests — complexity
   with no extra user-visible value for this demo.
 
+### Data provenance (hybrid)
+
+Real where a public source exists, synthetic where it legally or physically must be:
+
+- **Real:** CDT procedure codes + nomenclature (ADA Current Dental Terminology), benefit
+  categories (preventive / basic / major), and fees calibrated to published private-practice
+  averages (FAIR Health, ADA fee-survey ranges).
+- **Synthetic:** patient records (PHI — illegal to use real ones) and the specific plan
+  parameters + rule clauses (real downgrade / missing-tooth / annual-max / predetermination
+  terms live in private payer contracts, not in any dataset). Payer names are real brands
+  with fictional attached terms.
+- Public dental datasets (e.g. Medicaid paid amounts) reflect Medicaid, not private-practice
+  fees, so they are deliberately not imported raw.
+
 ### Known limits / failure modes
 
-- All data is synthetic; the plan rules are a small curated set, not real payer contracts.
+- Plan rules are a small curated set, not real payer contracts.
 - Agent runs are ~10–16s; comfortably inside Vercel's 60s function limit, but a much larger
   treatment plan could push it.
 - No auth — the demo is intentionally open so it can be tested without a setup call.

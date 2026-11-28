@@ -24,7 +24,7 @@ FINAL ANSWER — write for a busy front-desk coordinator:
 - A short plain-English coverage summary: total fee, plan pays, patient owes.
 - A bulleted risk list: each trap, what it means for THIS patient, and the recommended action.
 - If you drafted a predetermination, say so and note it needs approval.
-Be concrete and brief. No hedging. Never invent coverage numbers.
+Be concrete and brief. No hedging. Never invent coverage numbers. Do not use em dashes; use periods or commas.
 Do all the work yourself with the tools above. Do NOT use the task tool or delegate to any subagent — they do not have the treatment_plan_id.`;
 
 let cached: ReturnType<typeof createDeepAgent> | null = null;

@@ -11,10 +11,20 @@ export interface TreatmentContext {
   catalog: Record<string, Procedure>;
 }
 
-/** Load everything the engine needs for one treatment plan. */
+// A single agent run calls several tools that each need the same context.
+// Cache it briefly so one run does one set of reads instead of N+1.
+// shortcut: process-wide, stale up to 10s after a reseed. Upgrade to a
+// request-scoped cache (or pass context into tools) if data changes mid-run.
+const ctxCache = new Map<string, { ctx: TreatmentContext; exp: number }>();
+const CTX_TTL_MS = 10_000;
+
+/** Load everything the engine needs for one treatment plan (cached per run). */
 export async function getTreatmentContext(
   treatmentPlanId: string,
 ): Promise<TreatmentContext> {
+  const hit = ctxCache.get(treatmentPlanId);
+  if (hit && hit.exp > Date.now()) return hit.ctx;
+
   const db = supabaseAdmin();
 
   const { data: tp, error: tpErr } = await db
@@ -54,13 +64,15 @@ export async function getTreatmentContext(
   const catalog: Record<string, Procedure> = {};
   for (const p of procs ?? []) catalog[p.cdt_code] = p as Procedure;
 
-  return {
+  const ctx: TreatmentContext = {
     treatment_plan_id: treatmentPlanId,
     patient: patient as Patient,
     plan: plan as Plan,
     items: (items ?? []) as TreatmentItem[],
     catalog,
   };
+  ctxCache.set(treatmentPlanId, { ctx, exp: Date.now() + CTX_TTL_MS });
+  return ctx;
 }
 
 /** Vector search over plan_rules (general + this plan's own clauses). */
@@ -87,6 +99,13 @@ export async function insertPredetermination(
   content: unknown,
 ) {
   const db = supabaseAdmin();
+  // Replace any prior unapproved draft for this plan so re-runs don't pile up;
+  // approved predeterminations are kept as history.
+  await db
+    .from("predeterminations")
+    .delete()
+    .eq("treatment_plan_id", treatmentPlanId)
+    .eq("status", "draft");
   const { data, error } = await db
     .from("predeterminations")
     .insert({ treatment_plan_id: treatmentPlanId, content, status: "draft" })

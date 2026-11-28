@@ -13,6 +13,34 @@ function label(item: TreatmentItem): string {
   return item.tooth ? `${item.cdt_code} tooth ${item.tooth}` : item.cdt_code;
 }
 
+/**
+ * Insurance dollars a preventable denial would strip: the plan's payment on any
+ * line that needs a predetermination or hits the missing-tooth clause. This is
+ * the money PreCheck protects (downgrade/annual-max are short-pays, not denials,
+ * so they are already in patient_owes and excluded here).
+ */
+export function denialAtRisk(
+  items: TreatmentItem[],
+  catalog: Record<string, Procedure>,
+  plan: Plan,
+  patient: Patient,
+): number {
+  const cov = predictCoverage(items, catalog, plan);
+  const min = plan.rules.predetermination_min;
+  let atRisk = 0;
+  items.forEach((item, idx) => {
+    const proc = catalog[item.cdt_code];
+    const needsPredet =
+      min != null && proc?.category === "major" && item.fee > min;
+    const missingTooth =
+      !!plan.rules.missing_tooth_clause &&
+      item.tooth != null &&
+      patient.missing_teeth.includes(item.tooth);
+    if (needsPredet || missingTooth) atRisk += cov.lines[idx].plan_pays;
+  });
+  return Math.round(atRisk * 100) / 100;
+}
+
 export function scanDenialRisks(
   items: TreatmentItem[],
   catalog: Record<string, Procedure>,
@@ -45,7 +73,7 @@ export function scanDenialRisks(
       flags.push({
         type: "missing_tooth",
         severity: "high",
-        title: "Missing-tooth clause — likely denial",
+        title: "Missing-tooth clause, likely denial",
         affected: missing.map(label),
         explanation:
           "The plan will not pay to replace a tooth that was missing before the patient's coverage start date. This work will likely be denied outright.",

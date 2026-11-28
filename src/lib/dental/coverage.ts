@@ -47,7 +47,7 @@ export function predictCoverage(
     const planPays = round2(Math.min(uncapped, remaining));
     if (planPays < uncapped) {
       notes.push(
-        `Annual maximum reached — plan would pay $${uncapped} but only $${round2(remaining)} of benefit remains.`,
+        `Annual maximum reached: plan would pay $${uncapped} but only $${round2(remaining)} of benefit remains.`,
       );
     }
     remaining = round2(remaining - planPays);
