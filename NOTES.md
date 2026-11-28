@@ -84,7 +84,11 @@ Real where a public source exists, synthetic where it legally or physically must
 - Plan rules are a small curated set, not real payer contracts.
 - Agent runs are ~10–16s; comfortably inside Vercel's 60s function limit, but a much larger
   treatment plan could push it.
-- No auth — the demo is intentionally open so it can be tested without a setup call.
+- No auth: the demo is intentionally open so it can be tested without a setup call.
+- Rate limiting is a best-effort in-memory per-IP limiter (5 agent runs/min, 10 creates/min).
+  On serverless it is per-instance and resets on cold start; production should use a shared
+  store (@upstash/ratelimit + Redis). Keys are server-only and DB access is parameterized via
+  supabase-js, so secrets never reach the browser and there is no SQL-injection surface.
 
 ## Time
 

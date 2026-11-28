@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { predictCoverage } from "../src/lib/dental/coverage";
 import { scanDenialRisks, denialAtRisk } from "../src/lib/dental/risks";
+import { allow } from "../src/lib/rate-limit";
 import type { Patient, Plan, Procedure } from "../src/lib/dental/types";
 
 const catalog: Record<string, Procedure> = {
@@ -85,6 +86,14 @@ const noMissing = (id: string, name: string): Patient => ({ id, name, coverage_s
 {
   const items = [{ cdt_code: "D2392", tooth: 31, fee: 250 }];
   assert.equal(denialAtRisk(items, catalog, cigna, noMissing("j", "James")), 0, "downgrade is not denial risk");
+}
+
+// Rate limiter: first `limit` calls allowed, next blocked (same window).
+{
+  const ip = "1.2.3.4";
+  for (let i = 0; i < 5; i++) assert.equal(allow(ip, 5, 60_000), true, `call ${i + 1} allowed`);
+  assert.equal(allow(ip, 5, 60_000), false, "6th call blocked");
+  assert.equal(allow("9.9.9.9", 5, 60_000), true, "different ip unaffected");
 }
 
 console.log("logic.test.ts: all assertions passed ✓");

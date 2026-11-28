@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { logStep } from "@/lib/dental/db";
+import { allow, clientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,12 @@ function toText(v: unknown): string {
 }
 
 export async function POST(req: Request) {
+  if (!allow(clientIp(req), 5, 60_000)) {
+    return new Response(JSON.stringify({ error: "Rate limit: 5 runs per minute" }), {
+      status: 429,
+      headers: { "content-type": "application/json" },
+    });
+  }
   const { treatment_plan_id } = (await req.json()) as { treatment_plan_id?: string };
   if (!treatment_plan_id) {
     return new Response(JSON.stringify({ error: "treatment_plan_id required" }), {

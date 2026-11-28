@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { supabaseAdmin } from "@/lib/supabase/server";
+import { allow, clientIp } from "@/lib/rate-limit";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -57,6 +58,9 @@ export async function GET() {
 
 // Create a new patient + treatment plan + items from the "New pre-check" form.
 export async function POST(req: Request) {
+  if (!allow(clientIp(req), 10, 60_000)) {
+    return Response.json({ error: "Rate limit: 10 creates per minute" }, { status: 429 });
+  }
   const parsed = CreateBody.safeParse(await req.json().catch(() => null));
   if (!parsed.success) {
     return Response.json(
