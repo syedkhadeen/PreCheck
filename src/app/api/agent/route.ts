@@ -1,5 +1,4 @@
 import { randomUUID } from "node:crypto";
-import { getAgent } from "@/lib/agent/agent";
 import { logStep } from "@/lib/dental/db";
 
 export const runtime = "nodejs";
@@ -25,12 +24,13 @@ export async function POST(req: Request) {
   }
 
   const runId = randomUUID();
-  let agent: ReturnType<typeof getAgent>;
+  let agent: ReturnType<typeof import("@/lib/agent/agent").getAgent>;
   try {
-    agent = getAgent();
+    const mod = await import("@/lib/agent/agent");
+    agent = mod.getAgent();
   } catch (err) {
     return new Response(
-      JSON.stringify({ error: err instanceof Error ? err.message : String(err) }),
+      JSON.stringify({ error: err instanceof Error ? err.stack ?? err.message : String(err) }),
       { status: 500, headers: { "content-type": "application/json" } },
     );
   }
