@@ -1,23 +1,23 @@
-# PreCheck — Dental denial prevention agent
+# PreCheck: Dental denial prevention agent
 
 PreCheck is a LangGraph **Deep Agent** that runs a dental benefits pre-check **before**
 a dentist treats a patient. The front desk picks a proposed treatment plan; the agent
 predicts what the plan pays vs what the patient owes, flags the denial traps that are
 about to cost the practice money, retrieves the exact plan policy language, and drafts a
-predetermination for human approval — logging every step as an auditable trail.
+predetermination for human approval, logging every step as an auditable trail.
 
 It targets the gap in existing dental RCM tools: they are **reactive** (they fight a
-denial *after* it happens). PreCheck is **proactive** and **patient-facing** — it prevents
+denial *after* it happens). PreCheck is **proactive** and **patient-facing**. It prevents
 the denial at the treatment-planning moment.
 
 ## The four dental denial traps it catches
 
-1. **Posterior composite downgrade** — plan pays white back-tooth fillings at the cheaper
+1. **Posterior composite downgrade**: plan pays white back-tooth fillings at the cheaper
    amalgam rate (short-pay, not denial).
-2. **Missing-tooth clause** — plan won't replace a tooth missing before coverage began
+2. **Missing-tooth clause**: plan won't replace a tooth missing before coverage began
    (usually an outright denial).
-3. **Annual maximum** — plan pays only up to a yearly cap; the excess is the patient's.
-4. **Predetermination required** — large procedures need pre-approval or they get denied
+3. **Annual maximum**: plan pays only up to a yearly cap; the excess is the patient's.
+4. **Predetermination required**: large procedures need pre-approval or they get denied
    after the fact.
 
 ## Stack
@@ -33,21 +33,21 @@ the denial at the treatment-planning moment.
 
 ```
 Browser (shadcn UI)
-  │  POST /api/agent (SSE)                 GET /api/precheck/[id]  (deterministic truth)
-  ▼                                         ▼
+  |  POST /api/agent (SSE)                 GET /api/precheck/[id]  (deterministic truth)
+  v                                         v
 Next.js API routes (Node runtime)
-  │
-  ├─ Deep Agent harness (deepagents.createDeepAgent)
-  │    • systemPrompt = dental domain knowledge (the 4 traps + workflow)
-  │    • 5 custom tools (below)
-  │    • built-in planning + filesystem middleware
-  │
-  ├─ Deterministic engine (src/lib/dental)  ← the numbers come from HERE, not the LLM
-  │    • predictCoverage()  • scanDenialRisks()
-  │
-  └─ Supabase (service role)
-       • patients / plans / procedures_catalog / treatment_* / predeterminations
-       • plan_rules (pgvector)  • agent_steps (audit trail)
+  |
+  |- Deep Agent harness (deepagents.createDeepAgent)
+  |    - systemPrompt = dental domain knowledge (the 4 traps + workflow)
+  |    - 5 custom tools (below)
+  |    - built-in planning + filesystem middleware
+  |
+  |- Deterministic engine (src/lib/dental)  <- the numbers come from HERE, not the LLM
+  |    - predictCoverage()  - scanDenialRisks()
+  |
+  |- Supabase (service role)
+       - patients / plans / procedures_catalog / treatment_* / predeterminations
+       - plan_rules (pgvector)  - agent_steps (audit trail)
 ```
 
 ### Custom tools
@@ -57,13 +57,13 @@ Next.js API routes (Node runtime)
 | `get_patient_plan` | Load patient, plan, proposed treatment |
 | `predict_coverage` | Deterministic plan-pays / patient-owes per line (incl. downgrade + annual max) |
 | `scan_denial_risks` | Check the four traps, return actionable flags |
-| `retrieve_plan_rules` | **RAG** — semantic search over plan policy language (pgvector) |
+| `retrieve_plan_rules` | **RAG**: semantic search over plan policy language (pgvector) |
 | `draft_predetermination` | Draft + save a predetermination for human approval |
 
 ### Key design choice
 
 Dollar amounts and risk flags are computed by a **deterministic engine**, not the LLM.
-The agent orchestrates, explains, and drafts — but it can never hallucinate a coverage
+The agent orchestrates, explains, and drafts, but it can never hallucinate a coverage
 number, because the numbers come from `predictCoverage()`. The UI panels read the same
 engine directly (`GET /api/precheck/[id]`), so what the user sees is always the source of
 truth, independent of the model.
@@ -94,7 +94,7 @@ OPENAI_EMBED_MODEL=text-embedding-3-small
 
 | Patient | Trap |
 |---------|------|
-| Maria Lopez — Crown #30 | Annual maximum exceeded |
-| James Carter — Composite #31 | Posterior composite downgrade |
-| Aisha Khan — Implant #19 | Missing-tooth clause |
-| Tom Nguyen — Crown #14 | Predetermination required |
+| Maria Lopez, Crown #30 | Annual maximum exceeded |
+| James Carter, Composite #31 | Posterior composite downgrade |
+| Aisha Khan, Implant #19 | Missing-tooth clause |
+| Tom Nguyen, Crown #14 | Predetermination required |
